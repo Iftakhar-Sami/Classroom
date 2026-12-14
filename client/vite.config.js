@@ -1,0 +1,9 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// In development, /api is proxied to the Express server so the browser
+// talks to one origin. Set VITE_API_URL to call a different server.
+export default defineConfig({
+  plugins: [react()],
+  server: { port: 5173, proxy: { "/api": "http://localhost:4000" } },
+});

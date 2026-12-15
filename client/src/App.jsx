@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { onWaking } from "./api/client";
 import { LoginPage } from "./auth/LoginPage";
 import { ActivatePage } from "./auth/ActivatePage";
 import { ChangePasswordPage } from "./auth/ChangePasswordPage";
@@ -126,6 +127,18 @@ function Gate() {
   return <DataProvider key={user.id}><Shell /></DataProvider>;
 }
 
+/* Shown while requests wait for a sleeping or starting server. */
+function WakingNotice() {
+  const [waking, setWaking] = React.useState(false);
+  React.useEffect(() => onWaking(setWaking), []);
+  if (!waking) return null;
+  return (
+    <div role="status" style={{ position: "fixed", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 1000, background: C.ink, color: "#fff", padding: "10px 16px", borderRadius: RADIUS.md, fontSize: 12.5, fontFamily: sans, boxShadow: "0 6px 24px rgba(0,0,0,0.18)" }}>
+      The server is waking up. This can take up to a minute…
+    </div>
+  );
+}
+
 export default function App() {
-  return <AuthProvider><Gate /></AuthProvider>;
+  return <AuthProvider><Gate /><WakingNotice /></AuthProvider>;
 }

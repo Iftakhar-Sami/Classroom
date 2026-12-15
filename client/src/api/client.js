@@ -15,7 +15,37 @@ export class ApiError extends Error {
   constructor(status, message, details) { super(message); this.status = status; this.details = details; }
 }
 
+/* Free hosting sleeps when idle and the API says "starting up" (503) while
+   it prepares the database. Instead of failing, requests wait and try
+   again for up to two minutes, and a small notice tells the user why. */
+const wakingListeners = new Set();
+export const onWaking = (fn) => { wakingListeners.add(fn); return () => wakingListeners.delete(fn); };
+let waitingCount = 0;
+const setWaiting = (d) => { waitingCount = Math.max(0, waitingCount + d); wakingListeners.forEach((fn) => fn(waitingCount > 0)); };
+const RETRY_STATUS = new Set([502, 503, 504]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export async function request(method, path, body) {
+  let waiting = false;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await requestOnce(method, path, body);
+      } catch (err) {
+        // A network error on a GET, or the server answering "starting up":
+        // nothing was changed, so it is safe to try again.
+        const retry = (err.status === 0 && method === "GET") || RETRY_STATUS.has(err.status);
+        if (!retry || attempt >= 40) throw err;
+        if (!waiting) { waiting = true; setWaiting(1); }
+        await sleep(3000);
+      }
+    }
+  } finally {
+    if (waiting) setWaiting(-1);
+  }
+}
+
+async function requestOnce(method, path, body) {
   const headers = {};
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;

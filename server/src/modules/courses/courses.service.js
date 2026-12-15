@@ -25,9 +25,8 @@ const FULL = [
 async function serializeMany(user, courses) {
   const clash = new Map();
   if (user.role !== "student") {
-    for (const semId of new Set(courses.map((c) => c.semesterId))) {
-      for (const [k, v] of await clashTextBySession(semId)) clash.set(k, v);
-    }
+    const maps = await Promise.all([...new Set(courses.map((c) => c.semesterId))].map((semId) => clashTextBySession(semId)));
+    for (const m of maps) for (const [k, v] of m) clash.set(k, v);
   }
   const hides = user.role === "student" ? await RoutineHide.findAll({ where: { userId: user.id } }) : [];
   const hidden = new Set(hides.map((h) => h.sessionId));

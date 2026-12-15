@@ -7,6 +7,9 @@ services:
     name: iict-classroom
     runtime: docker
     plan: free
+    # Same region as the TiDB Cloud cluster (AWS Singapore): every database
+    # query crosses this distance, so a far-away pair makes pages slow.
+    region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     autoDeploy: true

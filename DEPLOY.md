@@ -19,7 +19,7 @@ What "free" means here:
 ## 1. Create the free database (TiDB Cloud)
 
 1. Go to **tidbcloud.com** and sign up (Google or GitHub sign-in works).
-2. It offers to create a cluster: pick **Starter** (the free one), any region close to you (e.g. Singapore or Mumbai), keep the name, click **Create**. Wait until it shows **Available**.
+2. It offers to create a cluster: pick **Starter** (the free one), cloud **AWS**, region **Singapore** (ap-southeast-1), keep the name, click **Create**. The region matters: `render.yaml` puts the app in Singapore too, and the app and database must be in the same place or every page waits for the distance. Wait until it shows **Available**.
 3. Click **Connect** (top right of the cluster page).
    - **Connection type:** Public. **Connect with:** General.
    - Click **Generate Password** and **copy it now** (it is shown only once).
@@ -49,6 +49,14 @@ Everything else (`JWT_SECRET`, TLS to the database, keeping files in the databas
    - **Batches** → **Add batch** with each batch's student list (CSV or PDF).
    - **Teachers** → add the teachers; **Routine** → assign teachers, adjust and **Publish**.
    - Students activate their own accounts with their university email.
+
+## Speed: same region, and the wake-up
+
+- **The app and the database must be in the same region.** Every page asks the database a few dozen small questions; between Singapore and the USA each one takes about 0.2 seconds, which turns a 1-second page into 5–10 seconds.
+  - Check: Render service → top of the page shows the **region**; TiDB cluster page shows its **region**. Both should say Singapore.
+  - Render can't move a service to another region. If yours says Oregon (the default before this update): Render service → **Settings** → **Delete Web Service**, then **New** → **Blueprint** → your repo again (`render.yaml` now says Singapore). Fill in the same values. The database and all data stay as they are.
+  - If your TiDB cluster isn't in Singapore: create a new free Starter cluster in **AWS Singapore**, copy its Host, Username and a new password into Render → **Environment**, and redeploy. With `DEMO_DATA=true` the demo loads into it by itself.
+- **The first visit after 15 quiet minutes takes about a minute** (Render's free plan sleeps). The site now shows *"The server is waking up"* and retries by itself instead of showing errors. To avoid the wait, set up the free keep-awake monitor below; it does not make pages faster once awake, only removes the wake-up.
 
 ## Updating later
 

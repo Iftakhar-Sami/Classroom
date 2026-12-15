@@ -20,72 +20,89 @@ async function pendingCourseIds(semesterId, t) {
   return rows.map((r) => r.id);
 }
 
-/* What each batch did in a semester: its level, students, courses with
-   their teachers and results, and average attendance. Counts come from
-   grouped queries, so the cost doesn't grow with students × class days. */
-async function batchSummaries(semesterId) {
-  const levels = await SemesterBatch.findAll({ where: { semesterId }, include: [{ model: Batch, as: "batch" }], order: [["level", "DESC"]] });
-  const courses = await Course.findAll({
-    where: { semesterId },
-    attributes: ["id", "batchId", "code", "title", "credits"],
-    include: [
-      { model: GradeReport, as: "gradeReport", attributes: ["status"] },
-      { model: User, as: "teacher", attributes: ["id", "name"] },
-    ],
-    order: [["code", "ASC"]],
-  });
-  const ids = courses.map((c) => c.id).concat(0);
-  const enrolled = await Enrollment.findAll({ where: { courseId: { [Op.in]: ids }, status: "active" }, attributes: ["courseId", "reg"], raw: true });
+/* What each batch did in each semester: its level, students, courses with
+   their teachers and results, and average attendance; plus how many
+   courses still owe a final report. Five queries for any number of
+   semesters, run side by side, so a far-away database costs two round
+   trips instead of dozens. */
+async function summariesFor(semesterIds) {
+  const ids = semesterIds.length ? semesterIds : [0];
+  const [levels, courses] = await Promise.all([
+    SemesterBatch.findAll({ where: { semesterId: { [Op.in]: ids } }, include: [{ model: Batch, as: "batch" }], order: [["level", "DESC"]] }),
+    Course.findAll({
+      where: { semesterId: { [Op.in]: ids } },
+      attributes: ["id", "semesterId", "batchId", "code", "title", "credits"],
+      include: [
+        { model: GradeReport, as: "gradeReport", attributes: ["status"] },
+        { model: User, as: "teacher", attributes: ["id", "name"] },
+      ],
+      order: [["code", "ASC"], ["id", "ASC"]],
+    }),
+  ]);
+  const courseIds = courses.map((c) => c.id).concat(0);
+  const [enrolled, att] = await Promise.all([
+    Enrollment.findAll({ where: { courseId: { [Op.in]: courseIds }, status: "active" }, attributes: ["courseId", "reg"], raw: true }),
+    sequelize.query(
+      `SELECT d.course_id AS courseId, COUNT(m.id) AS marked, COALESCE(SUM(m.present), 0) AS present
+       FROM attendance_dates d JOIN attendance_marks m ON m.attendance_date_id = d.id
+       WHERE d.course_id IN (:courseIds) GROUP BY d.course_id`,
+      { replacements: { courseIds }, type: QueryTypes.SELECT },
+    ),
+  ]);
   const regsOf = new Map();
   for (const e of enrolled) { if (!regsOf.has(e.courseId)) regsOf.set(e.courseId, []); regsOf.get(e.courseId).push(e.reg); }
-  const att = await sequelize.query(
-    `SELECT d.course_id AS courseId, COUNT(m.id) AS marked, COALESCE(SUM(m.present), 0) AS present
-     FROM attendance_dates d JOIN attendance_marks m ON m.attendance_date_id = d.id
-     WHERE d.course_id IN (:ids) GROUP BY d.course_id`,
-    { replacements: { ids }, type: QueryTypes.SELECT },
-  );
   const attOf = new Map(att.map((r) => [r.courseId, r]));
 
-  return levels.map((l) => {
-    const list = courses.filter((c) => c.batchId === l.batchId);
-    const regs = new Set();
-    let present = 0;
-    let marked = 0;
-    const out = list.map((c) => {
-      const active = regsOf.get(c.id) || [];
-      active.forEach((r) => regs.add(r));
-      const a = attOf.get(c.id);
-      if (a) { marked += Number(a.marked); present += Number(a.present); }
+  const out = new Map();
+  for (const semId of semesterIds) {
+    const semCourses = courses.filter((c) => c.semesterId === semId);
+    const pending = semCourses.filter((c) => (regsOf.get(c.id) || []).length && c.gradeReport?.status !== "approved").length;
+    const batches = levels.filter((l) => l.semesterId === semId).map((l) => {
+      const list = semCourses.filter((c) => c.batchId === l.batchId);
+      const regs = new Set();
+      let present = 0;
+      let marked = 0;
+      const rows = list.map((c) => {
+        const active = regsOf.get(c.id) || [];
+        active.forEach((r) => regs.add(r));
+        const a = attOf.get(c.id);
+        if (a) { marked += Number(a.marked); present += Number(a.present); }
+        return {
+          id: c.id, code: c.code, title: c.title, credits: Number(c.credits), teacherName: c.teacher?.name || null,
+          students: active.length, report: active.length ? c.gradeReport?.status || "draft" : null,
+        };
+      });
+      const needReport = rows.filter((c) => c.report);
       return {
-        id: c.id, code: c.code, title: c.title, credits: Number(c.credits), teacherName: c.teacher?.name || null,
-        students: active.length, report: active.length ? c.gradeReport?.status || "draft" : null,
+        batchId: l.batchId, name: l.batch.name, session: l.batch.session, level: l.level, levelLabel: levelLabel(l.level),
+        graduatedAfter: l.batch.status === "graduated" && l.level === MAX_LEVEL,
+        students: regs.size, courses: rows, credits: rows.reduce((n, c) => n + c.credits, 0),
+        teachers: [...new Set(rows.map((c) => c.teacherName).filter(Boolean))],
+        resultsApproved: needReport.filter((c) => c.report === "approved").length, resultsTotal: needReport.length,
+        attendancePct: marked ? Math.round((present / marked) * 100) : null,
       };
     });
-    const needReport = out.filter((c) => c.report);
-    return {
-      batchId: l.batchId, name: l.batch.name, session: l.batch.session, level: l.level, levelLabel: levelLabel(l.level),
-      graduatedAfter: l.batch.status === "graduated" && l.level === MAX_LEVEL,
-      students: regs.size, courses: out, credits: out.reduce((s, c) => s + c.credits, 0),
-      teachers: [...new Set(out.map((c) => c.teacherName).filter(Boolean))],
-      resultsApproved: needReport.filter((c) => c.report === "approved").length, resultsTotal: needReport.length,
-      attendancePct: marked ? Math.round((present / marked) * 100) : null,
-    };
-  });
+    out.set(semId, { pending, batches });
+  }
+  return out;
 }
+
+const batchSummaries = async (semesterId) => (await summariesFor([semesterId])).get(semesterId).batches;
 
 async function list() {
   const sems = await Semester.findAll({ order: [["id", "ASC"]] });
-  const out = [];
-  for (const s of sems) {
-    out.push({
-      id: s.id, name: s.name, status: s.status, start: s.startLabel, end: s.endLabel,
-      routineStatus: s.routineStatus, routinePublishedAt: s.routinePublishedAt, routineChanged: s.routineStatus === "published" && !!s.routineChangedAt,
-      pending: (await pendingCourseIds(s.id)).length,
-      ...(s.status === "active" && { undo: await undoState(s) }),
-      batches: await batchSummaries(s.id),
-    });
-  }
-  return out;
+  const active = sems.find((s) => s.status === "active");
+  const [summaries, undo] = await Promise.all([
+    summariesFor(sems.map((s) => s.id)),
+    active ? undoState(active, sems) : null,
+  ]);
+  return sems.map((s) => ({
+    id: s.id, name: s.name, status: s.status, start: s.startLabel, end: s.endLabel,
+    routineStatus: s.routineStatus, routinePublishedAt: s.routinePublishedAt, routineChanged: s.routineStatus === "published" && !!s.routineChangedAt,
+    pending: summaries.get(s.id).pending,
+    ...(s === active && { undo }),
+    batches: summaries.get(s.id).batches,
+  }));
 }
 
 /* What starting the next semester would do, without doing it. The office
@@ -157,24 +174,37 @@ async function startNext({ name, closing }, user) {
    automatically, which doesn't count), no attendance, assignments,
    contents, marks, posts or extra classes, and no batch added since. */
 async function undoBlockers(sem, t) {
-  const ids = (await Course.findAll({ where: { semesterId: sem.id }, attributes: ["id"], transaction: t })).map((c) => c.id);
-  const inCourses = { courseId: { [Op.in]: ids.length ? ids : [0] } };
+  const inSem = "SELECT id FROM courses WHERE semester_id = :semId";
+  const [n] = await sequelize.query(
+    `SELECT
+       (SELECT COUNT(*) FROM join_requests WHERE course_id IN (${inSem})) AS joins,
+       (SELECT COUNT(*) FROM attendance_dates WHERE course_id IN (${inSem})) AS attendance,
+       (SELECT COUNT(*) FROM assignments WHERE course_id IN (${inSem})) AS assignments,
+       (SELECT COUNT(*) FROM contents WHERE course_id IN (${inSem})) AS contents,
+       (SELECT COUNT(*) FROM announcements WHERE course_id IN (${inSem})) AS notices,
+       (SELECT COUNT(*) FROM class_sessions WHERE is_extra = 1 AND course_id IN (${inSem})) AS extras,
+       (SELECT COUNT(*) FROM grade_marks WHERE report_id IN (SELECT id FROM grade_reports WHERE course_id IN (${inSem}))) AS marks,
+       (SELECT COUNT(*) FROM batches WHERE created_at > (SELECT created_at FROM semesters WHERE id = :semId)) AS batches`,
+    { replacements: { semId: sem.id }, type: QueryTypes.SELECT, transaction: t },
+  );
   const checks = [
     [sem.routineStatus === "published", "the routine was published"],
-    [await JoinRequest.count({ where: inCourses, transaction: t }), "students sent join requests"],
-    [await AttendanceDate.count({ where: inCourses, transaction: t }), "attendance was taken"],
-    [await Assignment.count({ where: inCourses, transaction: t }), "assignments were posted"],
-    [await Content.count({ where: inCourses, transaction: t }), "course contents were added"],
-    [await Announcement.count({ where: inCourses, transaction: t }), "course notices were posted"],
-    [await ClassSession.count({ where: { ...inCourses, isExtra: true }, transaction: t }), "teachers added extra classes"],
-    [await GradeMark.count({ where: { reportId: { [Op.in]: (await GradeReport.findAll({ where: inCourses, attributes: ["id"], transaction: t })).map((r) => r.id).concat(0) } }, transaction: t }), "marks were entered"],
-    [await Batch.count({ where: { createdAt: { [Op.gt]: sem.createdAt } }, transaction: t }), "a batch was added"],
+    [Number(n.joins), "students sent join requests"],
+    [Number(n.attendance), "attendance was taken"],
+    [Number(n.assignments), "assignments were posted"],
+    [Number(n.contents), "course contents were added"],
+    [Number(n.notices), "course notices were posted"],
+    [Number(n.extras), "teachers added extra classes"],
+    [Number(n.marks), "marks were entered"],
+    [Number(n.batches), "a batch was added"],
   ];
   return checks.filter(([hit]) => hit).map(([, why]) => why);
 }
 
-async function undoState(sem) {
-  const previous = await Semester.findOne({ where: { id: { [Op.lt]: sem.id } }, order: [["id", "DESC"]] });
+async function undoState(sem, all) {
+  const previous = all
+    ? [...all].reverse().find((x) => x.id < sem.id) || null
+    : await Semester.findOne({ where: { id: { [Op.lt]: sem.id } }, order: [["id", "DESC"]] });
   if (!previous) return { possible: false, reasons: ["there is no earlier semester to go back to"] };
   const reasons = await undoBlockers(sem);
   return { possible: reasons.length === 0, reasons, previous: previous.name };

@@ -22,7 +22,9 @@ const sequelize = new Sequelize(config.db.name, config.db.user, config.db.passwo
     ...(config.db.allowPublicKeyRetrieval && !config.db.ssl && { allowPublicKeyRetrieval: true }),
     ...(config.db.ssl && { ssl: sslOptions() }),
   },
-  pool: { max: 5, min: 0, idle: 10000, acquire: 30000 },
+  // Enough connections for a page that loads ~10 lists at once; idle ones
+  // stay open a while, since opening one to a far-away database is slow.
+  pool: { max: 10, min: 0, idle: 60000, acquire: 60000 },
 });
 
 module.exports = sequelize;

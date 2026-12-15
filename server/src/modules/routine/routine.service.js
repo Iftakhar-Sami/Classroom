@@ -145,12 +145,15 @@ async function view(user) {
     courseWhere.id = { [Op.in]: ids };
     joinedIds = new Set((await Enrollment.findAll({ where: { reg: user.studentReg, status: "active", courseId: { [Op.in]: ids } } })).map((e) => e.courseId));
   }
-  const courses = await Course.findAll({
-    where: courseWhere,
-    include: [{ model: ClassSession, as: "sessions" }, { model: Batch, as: "batch" }, { model: User, as: "teacher", attributes: ["id", "name"] }],
-  });
-  const clash = user.role === "student" ? new Map() : await clashTextBySession(sem.id);
-  const hidden = user.role === "student" ? new Set((await RoutineHide.findAll({ where: { userId: user.id } })).map((h) => h.sessionId)) : new Set();
+  // Independent lookups run side by side (one round trip to the database).
+  const [courses, clash, hidden] = await Promise.all([
+    Course.findAll({
+      where: courseWhere,
+      include: [{ model: ClassSession, as: "sessions" }, { model: Batch, as: "batch" }, { model: User, as: "teacher", attributes: ["id", "name"] }],
+    }),
+    user.role === "student" ? new Map() : clashTextBySession(sem.id),
+    user.role === "student" ? RoutineHide.findAll({ where: { userId: user.id } }).then((rows) => new Set(rows.map((h) => h.sessionId))) : new Set(),
+  ]);
   const sessions = [];
   for (const c of courses) {
     for (const s of c.sessions) {

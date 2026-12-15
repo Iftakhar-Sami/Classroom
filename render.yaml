@@ -36,6 +36,12 @@ services:
         sync: false
       - key: STUDENT_EMAIL_DOMAIN
         value: student.iict.edu
+      # true = the demo data (batches, students, teachers, marks) and the
+      # Admin / Teacher / Student quick sign-in buttons. The demo admin
+      # password is then Admin@123. Set it to "false" before real use, on a
+      # fresh database.
+      - key: DEMO_DATA
+        value: "true"
       # The free plan wipes the disk on every restart: keep uploaded files
       # and routine PDFs in the database instead.
       - key: FILES_IN_DB

@@ -28,9 +28,9 @@ export function PrimaryButton({ children, onClick, disabled, style, type = "butt
   );
 }
 
-export function GhostButton({ children, onClick, style, active }) {
+export function GhostButton({ children, onClick, style, active, disabled, title }) {
   return (
-    <button type="button" onClick={onClick} style={{ height: 32, padding: "0 12px", fontSize: 12, borderRadius: RADIUS.sm + 1, display: "flex", alignItems: "center", gap: 6, background: active ? C.purpleTint : "transparent", color: active ? C.purpleText : C.body, border: `0.5px solid ${active ? "transparent" : C.border}`, cursor: "pointer", fontFamily: sans, fontWeight: 500, whiteSpace: "nowrap", ...style }}>
+    <button type="button" onClick={onClick} disabled={disabled} title={title} style={{ opacity: disabled ? 0.6 : 1, height: 32, padding: "0 12px", fontSize: 12, borderRadius: RADIUS.sm + 1, display: "flex", alignItems: "center", gap: 6, background: active ? C.purpleTint : "transparent", color: active ? C.purpleText : C.body, border: `0.5px solid ${active ? "transparent" : C.border}`, cursor: "pointer", fontFamily: sans, fontWeight: 500, whiteSpace: "nowrap", ...style }}>
       {children}
     </button>
   );

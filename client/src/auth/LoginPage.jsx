@@ -1,11 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { AuthLayout, FormError, LinkButton } from "./AuthLayout";
-import { PrimaryButton } from "../components/ui";
+import { GhostButton, PrimaryButton } from "../components/ui";
 import { C, SP, inputStyle, labelStyle } from "../theme/tokens";
 
+/* Demo quick sign-in: shown in development, and online when the server
+   runs with DEMO_DATA=true. */
 const DEMO = [
-  ["IICT office", "admin@iict.edu", "Admin@123"],
+  ["Admin", "admin@iict.edu", "Admin@123"],
   ["Teacher", "kamal.ahmed@iict.edu", "Teacher@123"],
   ["Student", "2022831001@student.iict.edu", "Student@123"],
 ];
@@ -19,6 +21,19 @@ export function LoginPage({ onActivate }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(import.meta.env.DEV);
+
+  useEffect(() => {
+    let live = true;
+    const base = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+    fetch(`${base}/auth/demo`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (live && d?.demo) setDemo(true); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  const quick = async (e, p) => {
+    setEmail(e); setPassword(p); setError(""); setBusy(true);
+    try { await signIn(e, p); } catch (err) { setError(err.message); setBusy(false); }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -44,14 +59,14 @@ export function LoginPage({ onActivate }) {
         <FormError>{error}</FormError>
         <PrimaryButton type="submit" disabled={busy || !email || !password} style={{ justifyContent: "center" }}>{busy ? "Signing in…" : "Sign in"}</PrimaryButton>
       </form>
-      {import.meta.env.DEV && (
+      {demo && (
         <div style={{ marginTop: SP.xl, borderTop: `0.5px solid ${C.border}`, paddingTop: SP.md }}>
-          <p style={{ margin: `0 0 ${SP.sm}px`, fontSize: 10.5, fontWeight: 600, color: C.mute, textTransform: "uppercase", letterSpacing: 0.4 }}>Demo accounts</p>
-          {DEMO.map(([label, e, p]) => (
-            <button key={e} type="button" onClick={() => { setEmail(e); setPassword(p); }} style={{ display: "flex", width: "100%", gap: 8, border: "none", background: "transparent", padding: "4px 0", cursor: "pointer", fontSize: 11.5, color: C.body, textAlign: "left" }}>
-              <span style={{ width: 70, color: C.mute }}>{label}</span><span>{e}</span>
-            </button>
-          ))}
+          <p style={{ margin: `0 0 ${SP.sm}px`, fontSize: 10.5, fontWeight: 600, color: C.mute, textTransform: "uppercase", letterSpacing: 0.4 }}>Try the demo as</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: SP.sm }}>
+            {DEMO.map(([label, e, p]) => (
+              <GhostButton key={e} disabled={busy} onClick={() => quick(e, p)} title={e} style={{ justifyContent: "center" }}>{label}</GhostButton>
+            ))}
+          </div>
         </div>
       )}
     </AuthLayout>

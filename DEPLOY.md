@@ -43,9 +43,8 @@ Everything else (`JWT_SECRET`, TLS to the database, keeping files in the databas
 
 ## 3. First sign-in
 
-1. Sign in with `admin@iict.edu` and the `ADMIN_PASSWORD` from step 2.4.
-2. On the first start the database got its tables, the office account, the room list and the programme's 65 courses. There are **no demo accounts** and no students yet.
-3. Then, in the app:
+1. With the demo on (the default in `render.yaml`), use the **Admin**, **Teacher** or **Student** button. Without it, sign in as `admin@iict.edu` with your `ADMIN_PASSWORD`: the database then has only the office account, the rooms and the 65 courses.
+2. For real use, in the app:
    - **Semesters** → start the first semester (e.g. *Spring 2027*).
    - **Batches** → **Add batch** with each batch's student list (CSV or PDF).
    - **Teachers** → add the teachers; **Routine** → assign teachers, adjust and **Publish**.
@@ -144,9 +143,12 @@ Push to the same GitHub branch. Railway rebuilds and redeploys by itself; the da
 
 ---
 
-## Showing the demo instead
+## Demo data and the quick sign-in buttons
 
-To put the demo online (demo students, teachers and marks; passwords from the README), set `DEMO_DATA=true` **before the first start** on an empty database. Don't use it for real data: everyone can read the demo passwords.
+`render.yaml` has `DEMO_DATA=true`, so the free setup starts **with the demo**: the five batches, 95 students, teachers, marks and attendance, plus the **Admin / Teacher / Student** buttons on the sign-in page. With the demo on, the admin password is always `Admin@123` (your `ADMIN_PASSWORD` is not used), so anyone with the link can look around.
+
+- **Already deployed without the demo?** Push this update. Render picks up `DEMO_DATA=true` from `render.yaml` and redeploys. If it doesn't, open the service → **Environment** → **Add Environment Variable** → `DEMO_DATA` = `true` → **Save, rebuild and deploy**. On start the app loads the demo **only if the database has no semesters, batches or students yet**, so real records are never wiped. The first start with the demo takes a minute or two; the site says *starting up* until it's ready.
+- **Going live for real later:** set `DEMO_DATA` to `false` (in `render.yaml` or **Environment**), point it at a fresh database, and the app starts with only the office account and the course list. On Railway or elsewhere, add `DEMO_DATA=true` to the variables in the same way.
 
 ## Other hosts
 

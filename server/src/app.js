@@ -11,6 +11,13 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(cors({ origin: config.clientOrigin.split(",").map((o) => o.trim()) }));
 app.use(express.json({ limit: "1mb" }));
+// While the server is still preparing the database (first start, demo
+// data), the API answers "starting up" instead of half-made data.
+app.locals.ready = true;
+app.use("/api", (req, res, next) => {
+  if (app.locals.ready) return next();
+  res.status(503).json({ error: "The server is starting up (preparing the database). Try again in a minute." });
+});
 app.use("/api", routes);
 
 // One service: the built website is served from the same address as the API.

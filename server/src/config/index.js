@@ -66,7 +66,8 @@ module.exports = {
   uploadDir: path.resolve(__dirname, "../..", env("UPLOAD_DIR", "uploads")),
   admin: {
     email: env("ADMIN_EMAIL", "admin@iict.edu"),
-    password: adminPassword,
+    // The demo always uses the README password, so the quick sign-in works.
+    password: env("DEMO_DATA", "false") === "true" ? "Admin@123" : adminPassword,
   },
   /* IICT attendance rule: below 50% → not eligible for the exam (0 marks).
      From 50% each 5% step is one mark: 60% → 3 … 95%+ → 10. */

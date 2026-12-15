@@ -58,6 +58,18 @@ async function prepareDatabase({ log = console.log } = {}) {
       throw err;
     }
   }
+  // DEMO_DATA=true on a database that has no real records yet (no
+  // semesters, batches or students, e.g. one set up without the demo):
+  // replace it with the demo. A database with real records is never wiped.
+  if (config.demoData) {
+    const { Semester, Batch, Student } = require("../models");
+    const used = (await Semester.count()) + (await Batch.count()) + (await Student.count());
+    if (!used) {
+      log("DEMO_DATA=true and the database has no semesters, batches or students yet: loading the demo data.");
+      await require("../seed/seed").seed({ log });
+      return { created: false, demo: true };
+    }
+  }
   await ensureAdmin();
   await ensureRooms();
   if (!(await CatalogCourse.count())) {

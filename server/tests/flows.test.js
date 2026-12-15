@@ -323,6 +323,36 @@ test("teachers add extras to their own courses only and can't edit main sessions
   await s.kamal.post(`/api/routine/sessions/${main.id}/reinstate`);
 });
 
+test("with FILES_IN_DB a wiped disk gets its files back from the database", async () => {
+  const fs = require("fs");
+  const path = require("path");
+  const config = require("../src/config");
+  const { StoredFile } = require("../src/models");
+  config.filesInDb = true;
+  try {
+    const token = await login("admin@iict.edu", "Admin@123");
+    const body = Buffer.alloc(1200 * 1024, 7); // three pieces of 512 KB
+    const res = await api().post("/api/announcements").set("Authorization", `Bearer ${token}`)
+      .field("title", "Exam seat plan").field("description", "Attached.").field("category", "exam").field("audience", "all")
+      .attach("file", body, "seat-plan.pdf");
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const stored = await StoredFile.findAll({ attributes: ["name", "part"] });
+    const name = stored[0].name;
+    assert.equal(stored.filter((x) => x.name === name).length, 3);
+    fs.rmSync(path.join(config.uploadDir, name)); // the host wiped the disk
+    const dl = await api().get(`/api/announcements/${res.body.id}/file`).set("Authorization", `Bearer ${token}`).buffer(true).parse((r, cb) => { const b = []; r.on("data", (c) => b.push(c)); r.on("end", () => cb(null, Buffer.concat(b))); });
+    assert.equal(dl.status, 200);
+    assert.ok(Buffer.compare(dl.body, body) === 0, "the same bytes come back");
+
+    const bad = await api().post("/api/announcements").set("Authorization", `Bearer ${token}`).field("title", "").attach("file", body, "x.pdf");
+    assert.equal(bad.status, 400);
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(new Set((await StoredFile.findAll({ attributes: ["name"] })).map((x) => x.name)).size, 1, "a failed upload leaves no copy");
+  } finally {
+    config.filesInDb = false;
+  }
+});
+
 /* ---------- Joining a course ---------- */
 
 test("students find a course by title and its teacher approves the request", async () => {

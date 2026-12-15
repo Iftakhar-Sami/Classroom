@@ -4,7 +4,15 @@ const { students, batches } = require("./modules/students/students.routes");
 const { courses, contents } = require("./modules/courses/courses.routes");
 const { assignments, submissions } = require("./modules/assignments/assignments.routes");
 
-router.get("/health", (_req, res) => res.json({ ok: true }));
+// Used by the host's health check: answers once the database is reachable.
+router.get("/health", async (_req, res) => {
+  try {
+    await require("./models").sequelize.query("SELECT 1");
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false, error: "Database not reachable." });
+  }
+});
 router.use("/auth", require("./modules/auth/auth.routes"));
 
 // Everything below needs a signed-in account with a non-temporary password.

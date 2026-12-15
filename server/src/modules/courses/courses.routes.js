@@ -12,7 +12,7 @@ courses.get("/", a(c.list));
 courses.get("/search", authorize("student"), validate({ query: schemas.search }), a(c.search));
 courses.get("/:id", validate({ params: schemas.id }), a(c.get));
 courses.put("/:id/teacher", authorize("admin"), validate({ params: schemas.id, body: schemas.teacher }), a(c.setTeacher));
-courses.post("/:id/contents", authorize("teacher"), upload.single("file"), validate({ params: schemas.id, body: schemas.content }), a(c.addContent));
+courses.post("/:id/contents", authorize("teacher"), upload.keep("file"), validate({ params: schemas.id, body: schemas.content }), a(c.addContent));
 courses.post("/:id/contents/publish", authorize("teacher"), validate({ params: schemas.id, body: schemas.publishMany }), a(c.publishMany));
 
 const contents = require("express").Router();

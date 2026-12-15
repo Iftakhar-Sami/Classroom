@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "db:sync": "node src/db/sync.js",
+    "db:setup": "node src/db/setup.js",
     "db:seed": "node src/seed/seed.js",
     "catalog:load": "node src/seed/loadCatalog.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"

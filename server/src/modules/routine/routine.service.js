@@ -237,6 +237,7 @@ async function publish(user) {
   if (!data.sessions.length) throw badRequest("The routine has no classes yet.");
   const fileName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.pdf`;
   await writeRoutinePdf(path.join(config.uploadDir, fileName), { semesterName: sem.name, batches: data.batches, sessions: data.sessions });
+  await require("../../utils/fileStore").save(fileName);
   const again = sem.routineStatus === "published";
   await sem.update({ routineStatus: "published", routinePublishedAt: new Date(), routineChangedAt: null });
   const slug = sem.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");

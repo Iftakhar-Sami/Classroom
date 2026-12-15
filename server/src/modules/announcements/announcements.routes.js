@@ -3,6 +3,7 @@ const { z } = require("zod");
 const a = require("../../utils/asyncHandler");
 const validate = require("../../middleware/validate");
 const upload = require("../../middleware/upload");
+const { download } = require("../../utils/fileStore");
 const { authorize } = require("../../middleware/auth");
 const s = require("./announcements.service");
 
@@ -18,9 +19,9 @@ const body = z.object({
 });
 
 router.get("/", a(async (req, res) => res.json(await s.list(req.user))));
-router.post("/", authorize("admin", "teacher"), upload.single("file"), validate({ body }),
+router.post("/", authorize("admin", "teacher"), upload.keep("file"), validate({ body }),
   a(async (req, res) => res.status(201).json(await s.create(req.user, req.body, req.file))));
 router.delete("/:id", authorize("admin", "teacher"), validate({ params: id }), a(async (req, res) => { await s.remove(req.user, req.params.id); res.status(204).end(); }));
-router.get("/:id/file", validate({ params: id }), a(async (req, res) => { const f = await s.file(req.user, req.params.id); res.download(f.path, f.name); }));
+router.get("/:id/file", validate({ params: id }), a(async (req, res) => { const f = await s.file(req.user, req.params.id); await download(res, f); }));
 
 module.exports = router;

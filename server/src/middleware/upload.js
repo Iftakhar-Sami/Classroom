@@ -13,4 +13,11 @@ const storage = multer.diskStorage({
 
 /* 20 MB per file. Stored under UPLOAD_DIR with a random name; the original
    name is kept in the database and used on download. */
-module.exports = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 } });
+const upload = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 } });
+
+/* For files the app keeps (contents, notices, assignments, submissions):
+   also copied into the database when FILES_IN_DB=true. Student lists use
+   upload.single, since they are read once and deleted. */
+upload.keep = (field) => [upload.single(field), require("../utils/fileStore").keepUpload];
+
+module.exports = upload;

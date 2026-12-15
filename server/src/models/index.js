@@ -3,7 +3,7 @@ const sequelize = require("../db/sequelize");
 const names = [
   "User", "Batch", "Student", "Semester", "SemesterBatch", "CatalogCourse", "Course", "Enrollment", "JoinRequest",
   "Room", "ClassSession", "RoutineHide", "Content", "Announcement", "Assignment", "Submission",
-  "AttendanceDate", "AttendanceMark", "GradeReport", "GradeMark", "GradeQuery", "ReportEvent",
+  "AttendanceDate", "AttendanceMark", "GradeReport", "GradeMark", "GradeQuery", "ReportEvent", "StoredFile",
 ];
 const db = {};
 for (const n of names) db[n] = require(`./${n}`)(sequelize);

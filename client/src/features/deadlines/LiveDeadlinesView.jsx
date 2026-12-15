@@ -54,7 +54,7 @@ function Stub({ item, role, now, color, onOpen }) {
     <div role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined} onKeyDown={(e) => clickable && e.key === "Enter" && onOpen()} onClick={clickable ? onOpen : undefined} className="dl-stub" style={{ cursor: clickable ? "pointer" : "default", display: "flex", alignItems: "stretch", background: C.card, border: `0.5px solid ${C.border}`, borderRadius: RADIUS.md, overflow: "hidden", opacity: done ? 0.55 : 1 }}>
       <div style={{ width: 62, flexShrink: 0, textAlign: "center", background: C.sidebar }}>
         <div style={{ background: done ? C.mute : color, color: "#fff", fontSize: 9.5, fontWeight: 700, letterSpacing: 0.8, padding: "3px 0" }}>{WEEKDAYS[d.getDay()].toUpperCase()}</div>
-        <div style={{ fontFamily: "'Orchid', sans-serif", fontSize: 24, color: C.ink, lineHeight: 1, marginTop: 6 }}>{d.getDate()}</div>
+        <div style={{ fontFamily: serif, fontSize: 24, color: C.ink, lineHeight: 1, marginTop: 6 }}>{d.getDate()}</div>
         <div style={{ fontSize: 10, color: C.mute, margin: "2px 0 6px" }}>{MONTHS[d.getMonth()]}</div>
       </div>
       <div style={{ width: 0, borderLeft: `1.5px dashed ${C.border}`, margin: "6px 0" }} />
@@ -65,7 +65,7 @@ function Stub({ item, role, now, color, onOpen }) {
             <span style={{ color: C.body, fontWeight: 600 }}>{item.course ? item.course.code : "IICT office"}</span> · {timeOf(d)}{note ? ` · ${note}` : ""}
           </p>
         </div>
-        <span style={{ fontFamily: "'Orchid', sans-serif", fontSize: 15, color: left < 0 ? C.red : done ? C.mute : color, whiteSpace: "nowrap" }}>
+        <span style={{ fontFamily: serif, fontStyle: "italic", fontSize: 15, color: left < 0 ? C.red : done ? C.mute : color, whiteSpace: "nowrap" }}>
           {left < 0 ? `${span(-left)} late` : `${span(left)}`}
         </span>
         {clickable ? <ChevronRight size={14} color={C.mute} /> : <span style={{ width: 14 }} />}
@@ -89,12 +89,12 @@ function NextUp({ item, now }) {
       </div>
       <div style={{ display: "flex", alignItems: "flex-end", gap: SP.lg, flexWrap: "wrap", marginTop: 10 }}>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <p style={{ margin: 0, fontFamily: "'Orchid', sans-serif", fontSize: 20, lineHeight: 1.25 }}>{item.title}</p>
+          <p style={{ margin: 0, fontFamily: serif, fontSize: 20, lineHeight: 1.25 }}>{item.title}</p>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "rgba(255,255,255,0.65)" }}>{item.course ? `${item.course.code} · ${item.course.title}` : "IICT office"} · {fmtWhen(item.due)}</p>
         </div>
         <div style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-          {days > 0 && <span style={{ fontFamily: "'Orchid', sans-serif", fontSize: 30, marginRight: 8 }}>{days}<span style={{ fontSize: 14, opacity: 0.6, marginLeft: 3 }}>d</span></span>}
-          <span style={{ fontFamily: "'Orchid', sans-serif", fontSize: 30, letterSpacing: 0.5 }}>{clock}</span>
+          {days > 0 && <span style={{ fontFamily: serif, fontSize: 30, marginRight: 8 }}>{days}<span style={{ fontSize: 14, opacity: 0.6, marginLeft: 3 }}>d</span></span>}
+          <span style={{ fontFamily: serif, fontSize: 30, letterSpacing: 0.5 }}>{clock}</span>
         </div>
       </div>
       <div title={`${Math.round(used)}% of the time has passed`} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 3, background: "rgba(255,255,255,0.12)" }}>
@@ -134,7 +134,7 @@ export function LiveDeadlinesView({ role, teacherId, courses, assignments, submi
       {next ? <NextUp item={next} now={now} /> : (
         <Card style={{ display: "flex", alignItems: "center", gap: SP.md, marginBottom: SP.lg }}>
           <CheckCircle2 size={20} color={C.green} />
-          <p style={{ margin: 0, fontSize: 15, fontFamily: "'Orchid', sans-serif", color: C.ink }}>All caught up. Nothing is due right now.</p>
+          <p style={{ margin: 0, fontSize: 15, fontFamily: serif, color: C.ink }}>All caught up. Nothing is due right now.</p>
         </Card>
       )}
 
@@ -156,7 +156,7 @@ export function LiveDeadlinesView({ role, teacherId, courses, assignments, submi
         {grouped.map(({ b, list }) => (
           <section key={b.id}>
             <div style={{ display: "flex", alignItems: "baseline", gap: SP.sm, marginBottom: SP.sm }}>
-              <span style={{ fontFamily: "'Orchid', sans-serif", fontSize: 17, color: b.color }}>{b.label}</span>
+              <span style={{ fontFamily: serif, fontStyle: "italic", fontSize: 17, color: b.color }}>{b.label}</span>
               <span style={{ fontSize: 11, color: C.mute }}>{list.length}</span>
               <span style={{ flex: 1, borderBottom: `0.5px solid ${C.border}`, transform: "translateY(-4px)" }} />
             </div>

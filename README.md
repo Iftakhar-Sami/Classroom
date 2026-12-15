@@ -139,6 +139,7 @@ npm run dev                 # http://localhost:4000/api
 ```
 
 - `npm run db:sync` creates or updates the tables without demo data.
+- `npm run db:setup` prepares an empty database for real use: tables, the office account from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, rooms and the course list, no demo accounts. The server also does this by itself on its first start.
 - `npm run catalog:load` loads the programme's course list into an existing database without wiping it. It first shows what it would add, update and remove; `npm run catalog:load -- --apply` makes the changes (and updates the tables it needs). Removed courses keep any running offering that is already in use; regenerate the routine afterwards.
 - `npm run db:sync -- --force` recreates them empty.
 
@@ -197,10 +198,10 @@ All routes are under `/api`. Everything except `auth/login`, `auth/activate` and
 
 ## Before going live
 
+**To put it online, follow [DEPLOY.md](DEPLOY.md)**: free on Render + TiDB Cloud (`render.yaml`), or paid on Railway. Both build the `Dockerfile` into one service plus a MySQL-compatible database.
+
 - Set a long random `JWT_SECRET`. The server refuses to start in production with the default.
 - Change the admin password after first sign-in.
 - The schema changed in this version (course list, batch levels, midterms, notice audience, project course type). On a database from an older version the API refuses to start and says so; run `npm run db:seed` (or `npm run db:sync -- --force`), which drops every old table first, foreign keys included.
 - Replace `sequelize.sync` with migrations (for example `sequelize-cli`) once the schema settles.
 - Add email verification (a one-time code to the university email) to student activation, so nobody can claim someone else's reg number.
-#   C l a s s r o o m  
- 

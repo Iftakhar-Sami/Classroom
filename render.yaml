@@ -1,0 +1,42 @@
+# Render Blueprint: the whole app as one free web service, built from the
+# Dockerfile. The database is TiDB Cloud (free, MySQL-compatible); see
+# DEPLOY.md. Values marked sync: false are typed in on Render when the
+# Blueprint is created.
+services:
+  - type: web
+    name: iict-classroom
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # TiDB Cloud connection (Connect → "General" in TiDB Cloud)
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: iict_classroom
+      - key: DB_SSL
+        value: "true"
+      # Sign-in tokens: Render makes a random one.
+      - key: JWT_SECRET
+        generateValue: true
+      # The IICT office account, created on the first start.
+      - key: ADMIN_EMAIL
+        value: admin@iict.edu
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: STUDENT_EMAIL_DOMAIN
+        value: student.iict.edu
+      # The free plan wipes the disk on every restart: keep uploaded files
+      # and routine PDFs in the database instead.
+      - key: FILES_IN_DB
+        value: "true"
